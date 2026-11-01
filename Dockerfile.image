@@ -1,8 +1,8 @@
 ARG TARGETARCH
 FROM debian:bookworm-slim
 ARG TARGETARCH
-COPY bin/cmsingbox-linux-${TARGETARCH} /usr/local/bin/cmsingbox
-COPY bin/sing-box-linux-${TARGETARCH} /usr/local/libexec/sing-box
+COPY --chmod=0755 bin/cmsingbox-linux-${TARGETARCH} /usr/local/bin/cmsingbox
+COPY --chmod=0755 bin/sing-box-linux-${TARGETARCH} /usr/local/libexec/sing-box
 USER root
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates nftables iptables iproute2 tzdata \

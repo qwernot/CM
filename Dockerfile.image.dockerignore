@@ -1,0 +1,9 @@
+# Do not send historical releases, documentation or rule mirrors to BuildKit.
+*
+!bin/
+!bin/cmsingbox-linux-amd64
+!bin/cmsingbox-linux-arm64
+!bin/cmsingbox-linux-arm
+!bin/sing-box-linux-amd64
+!bin/sing-box-linux-arm64
+!bin/sing-box-linux-arm
