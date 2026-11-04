@@ -42,21 +42,21 @@ if ! command -v systemctl >/dev/null 2>&1 || [ ! -d /run/systemd/system ]; then
 fi
 
 # 透明代理需要 nftables 和策略路由。按发行版自动补齐，避免面板显示“当前环境缺少 nftables”。
-if ! command -v nft >/dev/null 2>&1 || ! command -v ip >/dev/null 2>&1; then
-  echo "正在安装透明代理所需的 nftables 和 iproute2..."
+if ! command -v nft >/dev/null 2>&1 || ! command -v ip >/dev/null 2>&1 || [ ! -f /usr/share/zoneinfo/Asia/Shanghai ]; then
+  echo "正在安装透明代理依赖和日志时区数据..."
   if command -v apt-get >/dev/null 2>&1; then
     apt-get update
-    DEBIAN_FRONTEND=noninteractive apt-get install -y nftables iproute2
+    DEBIAN_FRONTEND=noninteractive apt-get install -y nftables iproute2 tzdata
   elif command -v dnf >/dev/null 2>&1; then
-    dnf install -y nftables iproute
+    dnf install -y nftables iproute tzdata
   elif command -v yum >/dev/null 2>&1; then
-    yum install -y nftables iproute
+    yum install -y nftables iproute tzdata
   elif command -v zypper >/dev/null 2>&1; then
-    zypper --non-interactive install nftables iproute2
+    zypper --non-interactive install nftables iproute2 timezone
   elif command -v pacman >/dev/null 2>&1; then
-    pacman -Sy --noconfirm nftables iproute2
+    pacman -Sy --noconfirm nftables iproute2 tzdata
   else
-    echo "无法识别系统包管理器，请先手动安装 nftables 和 iproute2。" >&2
+    echo "无法识别系统包管理器，请先手动安装 nftables、iproute2 和 tzdata。" >&2
     exit 1
   fi
 fi
