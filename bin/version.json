@@ -1,17 +1,17 @@
 {
-  "version": "1.2.5",
-  "notes": "体积优化：去除重复镜像层和未用编译模块，清理无用依赖及日志适配器；保留现有功能、离线规则、内核和面板。",
+  "version": "1.2.6",
+  "notes": "修复 RouterOS ARM 冷启动被15秒检查误停；ROS使用宿主机时间，稳定hosts配置生成顺序，避免相同配置重复重启，修正慢启动操作的网页等待时间。",
   "assets": {
     "amd64": {
-      "sha256": "2a86fbaa7b2aacae5218c9a2856728ed96c1e86977ad323d5136aaf186d4fda3",
-      "size": 22876322
+      "sha256": "9c4778098f761f5eaf7e8e60472da6be46b0c8e88abc321e726c7a1648f0c6e0",
+      "size": 22880418
     },
     "arm64": {
-      "sha256": "040f3a9145cf778e0ac70ada4d93aa4162a5c41b7c342f5cd1a328e049e91ce5",
+      "sha256": "553717557bf4cb183f2b07318d549aa3706f8fa7e24e6a355115fc8ac57071cb",
       "size": 21758114
     },
     "arm": {
-      "sha256": "308ad147413005e057382bde2d80e01678a51fe6d344543501fe5d13addf665f",
+      "sha256": "4a58c817e0a3df7c82800c4328c9da93c0a51be57bf268227a71d3de94f0ee08",
       "size": 22151330
     }
   }
