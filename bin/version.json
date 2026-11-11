@@ -1,17 +1,17 @@
 {
-  "version": "1.2.7",
-  "notes": "默认北京时间日志：原生、Docker、RouterOS及飞牛统一Asia/Shanghai，保留TZ覆盖；包含1.2.6的RouterOS慢启动与重复重启修复。",
+  "version": "1.2.8",
+  "notes": "修复添加自定义规则时缺少进度提示、完成后列表需刷新；提交后立即同步规则显示。",
   "assets": {
     "amd64": {
-      "sha256": "203b603ecd8d3072e8bf15bd45781867cdf77c8b555c0e53b26f130fa6de1f67",
+      "sha256": "d45f2cc102364473adbb453ff15b1625f29f6092961987bb0889b8dd9f9ca066",
       "size": 23298210
     },
     "arm64": {
-      "sha256": "835b2f870332aa17052c02a566186dac30567a66aaee1f546b16fa96ef57c81e",
+      "sha256": "0d1afb4a75b22f96719742996423f6364eaff4757c3361d3d4252bef1327b4f7",
       "size": 22216866
     },
     "arm": {
-      "sha256": "245f51cbe006e4ca02986a2346424e4bca795f1715f24adf2e54ef87fa757f8f",
+      "sha256": "7b1b5132ce9e470362652360b27818fa3b4f0e2727e752deeb9ebfaad44c08ea",
       "size": 22544546
     }
   }
