@@ -34,7 +34,8 @@ if ! docker compose version >/dev/null 2>&1; then
 fi
 
 parent="${CMSINGBOX_PARENT:-$(ip -4 route show default | awk 'NR==1 {for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')}"
-gateway="${CMSINGBOX_GATEWAY:-192.168.1.1}"
+detected_gateway="$(ip -4 route show default | awk 'NR==1 {for(i=1;i<=NF;i++) if($i=="via"){print $(i+1); exit}}')"
+gateway="${CMSINGBOX_GATEWAY:-${detected_gateway:-192.168.1.1}}"
 subnet="${CMSINGBOX_SUBNET:-$(ip -4 route show dev "$parent" scope link | awk '$1 ~ /^[0-9]+\./ && $1 ~ /\// {print $1; exit}')}"
 
 if [ -z "$parent" ] || [ -z "$gateway" ] || [ -z "$subnet" ]; then
@@ -117,7 +118,7 @@ ip route replace "$container_ip/32" dev "$shim_name"
 healthy=0
 attempt=0
 while [ "$attempt" -lt 30 ]; do
-  if curl -fsS "http://${container_ip}/" >/dev/null 2>&1; then
+  if curl --noproxy '*' --max-time 3 -fsS "http://${container_ip}/healthz" >/dev/null 2>&1; then
     healthy=1
     break
   fi
