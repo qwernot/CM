@@ -181,7 +181,9 @@ fi
 healthy=0
 attempt=0
 while [ "$attempt" -lt 30 ]; do
-  if curl --noproxy '*' -fsS "http://127.0.0.1:${listen_port}/" >/dev/null 2>&1; then
+  main_pid="$(systemctl show -p MainPID --value cmsingbox.service)" || main_pid=0
+  if [ "$main_pid" -gt 0 ] 2>/dev/null &&
+     [ "$(curl --noproxy '*' --max-time 2 -fsS "http://127.0.0.1:${listen_port}/healthz" 2>/dev/null)" = "cmsingbox:$main_pid" ]; then
     healthy=1
     break
   fi
