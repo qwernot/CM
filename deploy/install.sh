@@ -73,7 +73,7 @@ temporary_kernel="$(mktemp /tmp/cmsingbox-kernel.XXXXXX)"
 temporary_sums="$(mktemp /tmp/cmsingbox-sums.XXXXXX)"
 trap 'rm -f "$temporary_binary" "$temporary_kernel" "$temporary_sums"' EXIT HUP INT TERM
 echo "正在下载 CMSingBox 原生程序..."
-release_version="$(curl --retry 5 -fsSL "${repository_raw}/bin/version.json" | sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([0-9][0-9]*\.[0-9][0-9]*\.[0-9]\)".*/\1/p')"
+release_version="$(curl --retry 5 -fsSL "${repository_raw}/bin/version.json" | sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)".*/\1/p')"
 [ -n "$release_version" ] || { echo "无法读取有效版本号" >&2; exit 1; }
 curl --retry 5 -fsSL "${repository_raw}/bin/releases/${release_version}/SHA256SUMS" -o "$temporary_sums"
 manager_sha="$(awk -v name="cmsingbox-linux-${architecture}" '$2 == name {print $1}' "$temporary_sums")"
@@ -93,13 +93,14 @@ if ! "$temporary_binary" -h >/dev/null 2>&1; then
 fi
 
 mkdir -p "$install_dir" "$data_dir"
+chmod 0755 "$install_dir"
 if [ ! -x "$data_dir/bin/sing-box" ]; then
   echo "正在安装内置 sing-box 基础内核..."
-  curl --retry 5 -fsSL "${repository_raw}/bin/sing-box-linux-${architecture}" -o "$temporary_kernel"
+  curl --retry 5 -fsSL "${repository_raw}/bin/kernel/v1.14.0/sing-box-linux-${architecture}" -o "$temporary_kernel"
   case "$architecture" in
-    amd64) kernel_sha=ddf3a5c6f7594b18992c1b374e1694d12fe0e3e37accef7b97c6f987dd7b7479 ;;
-    arm64) kernel_sha=d5669c8c7f5ee0b3cbff72a5eb91c552e503b3e6f115b5fb5eface5896b7d317 ;;
-    arm) kernel_sha=232ed3c5ef4e8d7ceae8e49b43e4111c7f86cc7efd79bfa5bd051ff085f0e00a ;;
+    amd64) kernel_sha=57b3da14e264b6e05e8f46aee027c02d7dd7f1594d19aa39e2f4d2b9459bbd04 ;;
+    arm64) kernel_sha=4393306b90bb05502fce3b8f1754280f531c0f3ff47df9b1997b7831e3e543d0 ;;
+    arm) kernel_sha=0b918b89649814a6b9bd1cdd7f35b0bf6c38df86ad62454c41c85621c90f3b60 ;;
   esac
   verify_file "$kernel_sha" "$temporary_kernel"
   mkdir -p "$data_dir/bin"
@@ -149,9 +150,12 @@ fi
 license_public_key="${CMSINGBOX_LICENSE_PUBLIC_KEY:-EwFgPIqxKUjPY45bIUHviX4fyZLAGoww6q5QJs9fKcE=}"
 umask 077
 if [ ! -f "$environment_file" ]; then
-{
-  printf 'CMSINGBOX_LICENSE_PUBLIC_KEY=%s\n' "$license_public_key"
-} > "$environment_file"
+  printf 'CMSINGBOX_LICENSE_PUBLIC_KEY=%s\n' "$license_public_key" > "$environment_file"
+elif [ -n "${CMSINGBOX_LICENSE_PUBLIC_KEY:-}" ]; then
+  temp_env="${environment_file}.tmp"
+  grep -v '^CMSINGBOX_LICENSE_PUBLIC_KEY=' "$environment_file" > "$temp_env" || true
+  printf 'CMSINGBOX_LICENSE_PUBLIC_KEY=%s\n' "$license_public_key" >> "$temp_env"
+  mv "$temp_env" "$environment_file"
 fi
 
 {
@@ -174,6 +178,7 @@ fi
 } > "$service_file"
 
 chmod 0600 "$environment_file"
+chmod 0644 "$service_file"
 if ! systemctl daemon-reload || ! systemctl enable --now cmsingbox.service; then
   rollback
 fi

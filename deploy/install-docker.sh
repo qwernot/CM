@@ -50,7 +50,15 @@ if [ "$container_ip" = "$gateway" ]; then
   echo "CMSINGBOX_IP 不能与网关 IP 相同。" >&2
   exit 1
 fi
-if command -v ping >/dev/null 2>&1 && ping -c 1 -W 1 "$container_ip" >/dev/null 2>&1; then
+existing_container_ips="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' cmsingbox 2>/dev/null || true)"
+is_same_container_ip=0
+for existing_ip in $existing_container_ips; do
+  if [ "$existing_ip" = "$container_ip" ]; then
+    is_same_container_ip=1
+    break
+  fi
+done
+if [ "$is_same_container_ip" -ne 1 ] && command -v ping >/dev/null 2>&1 && ping -c 1 -W 1 "$container_ip" >/dev/null 2>&1; then
   echo "地址 ${container_ip} 已有设备响应，请换一个空闲 IP。" >&2
   exit 1
 fi
@@ -58,11 +66,24 @@ fi
 network_name=""
 for network_id in $(docker network ls -q); do
   network_driver="$(docker network inspect "$network_id" --format '{{.Driver}}')"
-  network_subnet="$(docker network inspect "$network_id" --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}')"
-  network_gateway="$(docker network inspect "$network_id" --format '{{range .IPAM.Config}}{{.Gateway}}{{end}}')"
+  network_subnets="$(docker network inspect "$network_id" --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}')"
+  network_gateways="$(docker network inspect "$network_id" --format '{{range .IPAM.Config}}{{.Gateway}} {{end}}')"
   network_parent="$(docker network inspect "$network_id" --format '{{index .Options "parent"}}')"
-  if [ "$network_driver" = "macvlan" ] && [ "$network_subnet" = "$subnet" ] && [ "$network_parent" = "$parent" ]; then
+  subnet_matched=0
+  for candidate_subnet in $network_subnets; do
+    if [ "$candidate_subnet" = "$subnet" ]; then
+      subnet_matched=1
+      break
+    fi
+  done
+  if [ "$network_driver" = "macvlan" ] && [ "$subnet_matched" -eq 1 ] && [ "$network_parent" = "$parent" ]; then
     network_name="$(docker network inspect "$network_id" --format '{{.Name}}')"
+    network_gateway=""
+    for candidate_gw in $network_gateways; do
+      case "$candidate_gw" in
+        *.*.*.*) network_gateway="$candidate_gw"; break ;;
+      esac
+    done
     if [ -n "$network_gateway" ] && [ "$network_gateway" != "$gateway" ]; then
       echo "已有 macvlan 网络 ${network_name} 的网关为 ${network_gateway}，将按该网络配置复用。"
       gateway="$network_gateway"
@@ -109,10 +130,23 @@ fi
 
 # macvlan 默认隔离宿主机；创建 shim 后，宿主机也能访问容器独立 IP。
 shim_name="cmsingbox-shim"
+if ip link show dev "$shim_name" >/dev/null 2>&1; then
+  shim_parent="$(ip -o link show dev "$shim_name" 2>/dev/null | sed -n 's/^[0-9]*:[[:space:]]*[^@]*@\([^:]*\):.*/\1/p')"
+  if [ -n "$shim_parent" ] && [ "$shim_parent" != "$parent" ]; then
+    ip link del dev "$shim_name" >/dev/null 2>&1 || true
+  fi
+fi
 if ! ip link show dev "$shim_name" >/dev/null 2>&1; then
   ip link add "$shim_name" link "$parent" type macvlan mode bridge
 fi
 ip link set "$shim_name" up
+# 宽松模式反向路径校验，避免 rp_filter=1 的宿主机丢弃经 shim 返回的本地健康检查包。
+if [ -w "/proc/sys/net/ipv4/conf/${shim_name}/rp_filter" ]; then
+  printf '2\n' > "/proc/sys/net/ipv4/conf/${shim_name}/rp_filter" || true
+fi
+if [ -w "/proc/sys/net/ipv4/conf/${parent}/rp_filter" ]; then
+  printf '2\n' > "/proc/sys/net/ipv4/conf/${parent}/rp_filter" || true
+fi
 ip route replace "$container_ip/32" dev "$shim_name"
 
 healthy=0
@@ -140,5 +174,5 @@ echo "管理地址: http://${container_ip}"
 echo "HTTP/SOCKS5: ${container_ip}:2080"
 echo "初始账号: admin"
 echo "初始密码: admin"
-echo "首次登录后请立即修改密码，并在设置中开启允许局域网访问。"
+echo "首次登录后请立即修改密码；公网环境请务必在设置中开启代理认证。"
 echo "日志命令: cd ${install_dir} && docker compose logs -f --tail=100"

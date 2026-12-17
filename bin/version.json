@@ -1,18 +1,18 @@
 {
-  "version": "1.3.3",
-  "notes": "全面修复 VLESS/VMess/Trojan/Hysteria2/Shadowsocks/Clash YAML 解析器与历史节点在 sing-box 1.14 下的 schema 兼容；补充 RouterOS 透明代理默认 IPv4 代理 DNS 与 .cn DNS 规则对称性；修复 Docker 自动识别网关、macOS 内核镜像隔离、容器优雅停机落盘及 systemd 重复日志。",
+  "version": "1.4.0",
+  "notes": "全面深度加固 v1.4.0：修复域名型 DoH/DoQ 代理 DNS 走国内解析泄漏、独立 DNS 缓存污染/TCP/IPv4-mapped 边界；加固全协议节点解析与订阅代理拉取、支持调度器取消；全面强化路径限制、跨端口同源防护、内核官方摘要直连校验与授权端安全；优化跨平台透明代理防回环、环形内存日志、非 Linux/低内存/exFAT 兼容；修复前端表单防覆盖、鉴权文档隔离及 Docker/fnOS/原生脚本原子升级与自动回滚。",
   "assets": {
     "amd64": {
-      "sha256": "9ed3b084cd8accd7d17ae2d1216bae78eb5bd26d3797f4af5ca61a19e38e2075",
-      "size": 23425186
+      "sha256": "333cc4fb0652bffca665c73b02c5a583876302a3afa0844cfddce2337dbd779b",
+      "size": 23498914
     },
     "arm64": {
-      "sha256": "a11e707f6a823452de8e41efa5144c4483a26413e817ae3e9857dfac00f1fee4",
-      "size": 22216866
+      "sha256": "9567d24e4feea7182a6017bb96707f98063df52274f37a37395666399cb2892e",
+      "size": 22347938
     },
     "arm": {
-      "sha256": "e34b1047c2c51779b58674a362989861e71fd5b108004a81d061529e3c34545c",
-      "size": 22675618
+      "sha256": "65e0c2715bb067edfacd3e545f440344a06f90beb823be18681b35a2460cb42e",
+      "size": 22741154
     }
   }
 }
