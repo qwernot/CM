@@ -18,6 +18,14 @@ if [ -z "${CMSINGBOX_PORT:-}" ] && [ -f "$service_file" ]; then
   esac
 fi
 
+case "$listen_port" in
+  ''|*[!0-9]*) echo "CMSINGBOX_PORT 必须是 1-65535 的数字: $listen_port" >&2; exit 1 ;;
+esac
+if [ "$listen_port" -lt 1 ] || [ "$listen_port" -gt 65535 ]; then
+  echo "CMSINGBOX_PORT 超出有效范围 (1-65535): $listen_port" >&2
+  exit 1
+fi
+
 if [ "$(id -u)" -ne 0 ]; then
   echo "请使用 root 运行，或在命令中加入 sudo。" >&2
   exit 1
@@ -68,9 +76,11 @@ case "$(uname -m)" in
   *) echo "不支持的架构: $(uname -m)" >&2; exit 1 ;;
 esac
 
-temporary_binary="$(mktemp /tmp/cmsingbox.XXXXXX)"
-temporary_kernel="$(mktemp /tmp/cmsingbox-kernel.XXXXXX)"
-temporary_sums="$(mktemp /tmp/cmsingbox-sums.XXXXXX)"
+mkdir -p "$install_dir" "$data_dir"
+chmod 0755 "$install_dir"
+temporary_binary="$(mktemp "$install_dir/.cmsingbox.XXXXXX")"
+temporary_kernel="$(mktemp "$install_dir/.cmsingbox-kernel.XXXXXX")"
+temporary_sums="$(mktemp "$install_dir/.cmsingbox-sums.XXXXXX")"
 trap 'rm -f "$temporary_binary" "$temporary_kernel" "$temporary_sums"' EXIT HUP INT TERM
 echo "正在下载 CMSingBox 原生程序..."
 release_version="$(curl --retry 5 -fsSL "${repository_raw}/bin/version.json" | sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)".*/\1/p')"
@@ -92,8 +102,6 @@ if ! "$temporary_binary" -h >/dev/null 2>&1; then
   exit 1
 fi
 
-mkdir -p "$install_dir" "$data_dir"
-chmod 0755 "$install_dir"
 if [ ! -x "$data_dir/bin/sing-box" ]; then
   echo "正在安装内置 sing-box 基础内核..."
   curl --retry 5 -fsSL "${repository_raw}/bin/kernel/v1.14.0/sing-box-linux-${architecture}" -o "$temporary_kernel"

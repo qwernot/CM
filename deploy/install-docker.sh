@@ -5,12 +5,23 @@ repository_raw="https://raw.githubusercontent.com/qwernot/CM/main"
 install_dir="${CMSINGBOX_DOCKER_INSTALL_DIR:-/opt/cmsingbox-docker}"
 container_ip="${CMSINGBOX_IP:-}"
 
+valid_ipv4() {
+  printf '%s\n' "$1" | awk -F. '
+    NF != 4 { exit 1 }
+    { for (i = 1; i <= 4; i++) if ($i !~ /^[0-9]+$/ || $i < 0 || $i > 255) exit 1 }
+  '
+}
+
 if [ "$(id -u)" -ne 0 ]; then
   echo "请使用 root 运行，或在命令中加入 sudo。" >&2
   exit 1
 fi
 if [ -z "$container_ip" ]; then
   echo "必须设置 CMSINGBOX_IP，它应是局域网内、DHCP 地址池外的空闲 IP。" >&2
+  exit 1
+fi
+if ! valid_ipv4 "$container_ip"; then
+  echo "CMSINGBOX_IP 不是有效的 IPv4 地址: $container_ip" >&2
   exit 1
 fi
 if [ ! -c /dev/net/tun ]; then
@@ -40,6 +51,16 @@ subnet="${CMSINGBOX_SUBNET:-$(ip -4 route show dev "$parent" scope link | awk '$
 
 if [ -z "$parent" ] || [ -z "$gateway" ] || [ -z "$subnet" ]; then
   echo "自动识别网络失败，请设置 CMSINGBOX_PARENT、CMSINGBOX_GATEWAY 和 CMSINGBOX_SUBNET。" >&2
+  exit 1
+fi
+if ! valid_ipv4 "$gateway"; then
+  echo "网关地址格式无效: $gateway" >&2
+  exit 1
+fi
+subnet_base="${subnet%/*}"
+subnet_mask="${subnet#*/}"
+if [ "$subnet_base" = "$subnet" ] || ! valid_ipv4 "$subnet_base" || ! printf '%s' "$subnet_mask" | grep -Eq '^([0-9]|[12][0-9]|3[0-2])$'; then
+  echo "网段格式无效（示例 192.168.1.0/24）: $subnet" >&2
   exit 1
 fi
 if ip -4 addr show dev "$parent" | grep -q "inet ${container_ip}/"; then
@@ -103,6 +124,11 @@ else
 fi
 
 mkdir -p "$install_dir/data"
+had_compose=0
+had_env=0
+[ ! -f "$install_dir/docker-compose.yml" ] || { cp -p "$install_dir/docker-compose.yml" "$install_dir/docker-compose.yml.rollback"; had_compose=1; }
+[ ! -f "$install_dir/.env" ] || { cp -p "$install_dir/.env" "$install_dir/.env.rollback"; had_env=1; }
+trap 'rm -f "$install_dir/docker-compose.yml.rollback" "$install_dir/.env.rollback"' EXIT HUP INT TERM
 curl --retry 5 -fsSL "${repository_raw}/deploy/docker-compose.auto.yml" -o "$install_dir/docker-compose.yml"
 
 container_image="${CMSINGBOX_IMAGE:-darkver8/cmsingbox:latest}"
@@ -118,12 +144,21 @@ umask 077
 
 cd "$install_dir"
 previous_image="$(docker inspect --format '{{.Image}}' cmsingbox 2>/dev/null || true)"
-docker compose pull
-if ! docker compose up -d; then
+rollback_docker() {
+  if [ "$had_compose" -eq 1 ] && [ -f "$install_dir/docker-compose.yml.rollback" ]; then
+    cp -p "$install_dir/docker-compose.yml.rollback" "$install_dir/docker-compose.yml"
+  fi
+  if [ "$had_env" -eq 1 ] && [ -f "$install_dir/.env.rollback" ]; then
+    cp -p "$install_dir/.env.rollback" "$install_dir/.env"
+  fi
   if [ -n "$previous_image" ]; then
     docker image tag "$previous_image" "$container_image"
     docker compose up -d --force-recreate || true
   fi
+}
+docker compose pull
+if ! docker compose up -d; then
+  rollback_docker
   echo "新镜像启动失败，已尝试恢复旧镜像。" >&2
   exit 1
 fi
@@ -152,7 +187,8 @@ ip route replace "$container_ip/32" dev "$shim_name"
 healthy=0
 attempt=0
 while [ "$attempt" -lt 30 ]; do
-  if curl --noproxy '*' --max-time 3 -fsS "http://${container_ip}/healthz" >/dev/null 2>&1; then
+  if docker exec cmsingbox /usr/local/bin/cmsingbox -healthcheck >/dev/null 2>&1 ||
+     curl --noproxy '*' --max-time 3 -fsS "http://${container_ip}/healthz" 2>/dev/null | grep -q '^cmsingbox:'; then
     healthy=1
     break
   fi
@@ -160,10 +196,7 @@ while [ "$attempt" -lt 30 ]; do
   sleep 1
 done
 if [ "$healthy" -ne 1 ]; then
-  if [ -n "$previous_image" ]; then
-    docker image tag "$previous_image" "$container_image"
-    docker compose up -d --force-recreate || true
-  fi
+  rollback_docker
   echo "新镜像健康检查失败，已尝试恢复旧镜像。" >&2
   exit 1
 fi
